@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.11"
 resolution-markers = [
     "python_full_version >= '3.15'",
@@ -231,7 +231,7 @@ doc = [
 
 [package.metadata]
 requires-dist = [
-    { name = "kirin-toolchain", specifier = "~=0.22.11" },
+    { name = "kirin-toolchain", specifier = "~=0.23.0" },
     { name = "loguru", specifier = ">=0.7.3" },
     { name = "qlam-core", specifier = "~=0.10.0" },
     { name = "semver", specifier = ">=3.1.0" },
@@ -1062,7 +1062,7 @@ wheels = [
 
 [[package]]
 name = "kirin-toolchain"
-version = "0.22.18"
+version = "0.23.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "beartype" },
@@ -1070,9 +1070,9 @@ dependencies = [
     { name = "rich" },
     { name = "typing-extensions" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/6f/dd/3f17eee89e77ee431d00586c42e36ec6edaefdfa32885de0742ea34d1285/kirin_toolchain-0.22.18.tar.gz", hash = "sha256:6a9855631ab89280f3d4350c74787d2acfe60925f787de604b8dbf946242ead0", size = 1283167, upload-time = "2026-09-29T16:58:39.276Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/c6/86/3021e6b44dab724a25faa9f95f03b712211c551681ed66d6e611dd45da79/kirin_toolchain-0.23.0.tar.gz", hash = "sha256:253b97d349d1f4b948825073d0f9a7b65284b0ddbc6db11dc332686ac4575b35", size = 1330322, upload-time = "2026-12-07T18:53:48.87Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/b8/cf/bd4501d4a9b3302b7fc1b55c4eeab7ca79adb2c82787e5aa33b55b92f067/kirin_toolchain-0.22.18-py3-none-any.whl", hash = "sha256:b01feaab1df7a4303c3bbe0d77ed26c226c992facec2c4202f4c5e8f8e04a8b7", size = 265951, upload-time = "2026-09-29T16:58:37.587Z" },
+    { url = "https://files.pythonhosted.org/packages/6a/b1/e8bdae1cecccbe54dc8dc91664c2f65d76abbc2f0403e013ab24f6b424ef/kirin_toolchain-0.23.0-py3-none-any.whl", hash = "sha256:2874d6e8c2b0538c75489ae285cb68c73be1b2693ce525af928005b9e0210608", size = 294427, upload-time = "2026-12-07T18:53:47.37Z" },
 ]
 
 [[package]]

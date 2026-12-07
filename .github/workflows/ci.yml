@@ -17,13 +17,20 @@ jobs:
     strategy:
       matrix:
         python-version: ["3.11", "3.12", "3.13", "3.14"]
+    env:
+      # Pin every uv invocation (sync, run) to the matrix interpreter so each
+      # job actually tests its advertised Python version. Without this, uv is
+      # free to pick any interpreter satisfying requires-python (3.11-3.14).
+      UV_PYTHON: ${{ matrix.python-version }}
 
     steps:
       - uses: actions/checkout@v7
       - name: Install uv
         uses: astral-sh/setup-uv@v7
         with:
-          # Install a specific version of uv.
+          # Install a specific version of uv. Must be recent enough to fetch
+          # CPython 3.14 (older uv releases error with "No download found for
+          # request: cpython-3.14-...").
           version: "0.13.5"
           enable-cache: true
           cache-dependency-glob: "uv.lock"

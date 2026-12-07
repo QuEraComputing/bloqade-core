@@ -8,7 +8,7 @@ authors = [
     { name = "Kai-Hsin Wu", email = "khwu@quera.com" }
 ]
 dependencies = [
-    "kirin-toolchain~=0.22.11",
+    "kirin-toolchain~=0.23.0",
     "loguru>=0.7.3",
     "qlam-core~=0.10.0",
     "semver>=3.1.0",
