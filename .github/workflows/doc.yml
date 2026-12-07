@@ -39,6 +39,9 @@ jobs:
         run: |
           uv run mkdocs build
       - name: Deploy preview
+        # Dependabot PRs get a read-only GITHUB_TOKEN, so pushing the preview to
+        # gh-pages fails with a 403. Still build the docs above, but skip the deploy.
+        if: github.actor != 'dependabot[bot]'
         uses: rossjrw/pr-preview-action@v1
         with:
           source-dir: ./site
