@@ -4,6 +4,9 @@ __pycache__/
 *$py.class
 .python-version
 
+# Kirin on-disk kernel compile cache
+__kirincache__/
+
 # C extensions
 *.so
 
