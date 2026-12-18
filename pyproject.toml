@@ -15,6 +15,11 @@ dependencies = [
 ]
 requires-python = ">= 3.11"
 
+[project.urls]
+Documentation = "https://bloqade.quera.com/docs/reference/bloqade/stable/hardware/"
+"API Reference" = "https://bloqade.quera.com/docs/reference/bloqade/stable/generated/bloqade/core/device/"
+"Geometry API" = "https://bloqade.quera.com/docs/reference/bloqade/stable/generated/bloqade/geometry/"
+
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
