@@ -58,6 +58,10 @@ easier to search for them.
 
 ## Documentation
 
+For the published SDK documentation, see the
+[Bloqade documentation contribution guide](https://bloqade.quera.com/docs/start/contributing/#documentation).
+The commands below preview this repository's own MkDocs site.
+
 We use `just` for mangaging command line tools and scripts. It should be installed when
 you run `uv sync`. To build the documentation, simply run:
 

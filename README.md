@@ -1,12 +1,11 @@
 # Welcome to Bloqade-Core
 
-Bloqade-Core provides the core building blocks shared across the Bloqade
-ecosystem. It currently exposes the `bloqade.geometry` namespace, a collection
-of tools for transforming and modeling geometric objects used for defining
-layouts and operation of neutral atom quantum computers.
+Bloqade Core provides tools for defining atom layouts and submitting kernel workloads to a device.
 
-Currently the only supported geometry is a grid, but more geometries will be added in
-the future. For a full list of features, see the [API Reference](https://queracomputing.github.io/bloqade-core/dev/reference/bloqade/geometry/prelude/).
+- [Geometry API](https://bloqade.quera.com/docs/reference/bloqade/stable/generated/bloqade/geometry/)
+  and [kernel decorator](https://bloqade.quera.com/docs/reference/bloqade/stable/generated/bloqade/geometry/prelude/)
+- [Build and preview a task](https://bloqade.quera.com/docs/reference/bloqade/stable/hardware/)
+  and [device API](https://bloqade.quera.com/docs/reference/bloqade/stable/generated/bloqade/core/device/)
 
 ## Installation
 
@@ -14,11 +13,10 @@ the future. For a full list of features, see the [API Reference](https://queraco
 uv add bloqade-core
 ```
 
-See [Installation](install.md) for more details.
+To install the full SDK, see the [Bloqade installation guide](https://bloqade.quera.com/docs/start/installation/).
 
-## Other useful links
+## Related tools
 
-- [Documentation](https://queracomputing.github.io/bloqade-core/dev/)
-- [Bloqade Shuttle](https://queracomputing.github.io/bloqade-shuttle/dev/): a related
-project that uses `bloqade.geometry` to define and manipulate atom shuttling operations
-in neutral atom quantum computers.
+See the [Bloqade Lanes compilation guide](https://bloqade.quera.com/docs/compile/)
+for atom movement. The earlier [Bloqade Shuttle project](https://github.com/QuEraComputing/bloqade-shuttle)
+is deprecated.
