@@ -1,5 +1,6 @@
 import json
-from collections.abc import Callable, Hashable, Sequence
+import reprlib
+from collections.abc import Callable, Hashable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Self, TypeVar
 
@@ -22,6 +23,62 @@ def _shot_sorting_key(shot: ShotResult) -> tuple[str, int, str]:
         shot.shot_index,
         shot.frame_type,
     )
+
+
+def _metadata_values(
+    subtask: dict, metadata_keys: Sequence[str]
+) -> tuple[Hashable, ...]:
+    """Extract the requested user metadata and identify invalid subtasks."""
+    subtask_ref = f"{subtask['task_id']!r}/{subtask['subtask_index']}"
+    metadata = subtask["metadata"]
+    user_metadata_text = None if metadata is None else metadata.get("user_metadata")
+    if user_metadata_text is None:
+        raise ValueError(f"Subtask {subtask_ref} has no user metadata.")
+
+    try:
+        user_metadata = json.loads(user_metadata_text)
+    except (TypeError, json.JSONDecodeError) as exc:
+        raise ValueError(
+            f"Subtask {subtask_ref} has invalid JSON user metadata."
+        ) from exc
+
+    if not isinstance(user_metadata, dict):
+        raise TypeError(f"Subtask {subtask_ref} user metadata must be a JSON object.")
+
+    missing_keys = [key for key in metadata_keys if key not in user_metadata]
+    if missing_keys:
+        raise ValueError(
+            f"Subtask {subtask_ref} is missing metadata keys: {missing_keys!r}."
+        )
+
+    key = tuple(user_metadata[name] for name in metadata_keys)
+    try:
+        hash(key)
+    except TypeError as exc:
+        raise ValueError(
+            f"Subtask {subtask_ref} metadata values for {metadata_keys!r} "
+            "must be hashable."
+        ) from exc
+    return key
+
+
+class GroupedResult(Mapping[Hashable, ResultType]):
+    """Read-only mapping from metadata values to views of the original result type."""
+
+    def __init__(self, groups: dict[Hashable, ResultType]):
+        self._groups = groups
+
+    def __getitem__(self, key: Hashable) -> ResultType:
+        return self._groups[key]
+
+    def __iter__(self) -> Iterator[Hashable]:
+        return iter(self._groups)
+
+    def __len__(self) -> int:
+        return len(self._groups)
+
+    def __repr__(self) -> str:
+        return f"GroupedResult(keys={reprlib.repr(list(self))})"
 
 
 @dataclass(kw_only=True)
@@ -259,6 +316,53 @@ class Result:
         """
         return self.storage.get_subtasks(storage_filter=self.storage_filter)
 
+    def groupby(self, metadata_keys: str | Sequence[str]) -> GroupedResult[Self]:
+        """Group selected subtasks by user metadata without reading shots.
+
+        Group membership is determined before merging task IDs. Each view
+        shares storage, keeps the current shot filters, and applies the usual
+        merge checks when its results are read.
+
+        Args:
+            metadata_keys: One metadata name or a nonempty sequence of names.
+
+        Returns:
+            A mapping to views of the same result type. A single name gives
+            scalar keys, as in ``result.groupby("circuit")["pi"]``. Multiple
+            names give tuples in the requested order.
+
+        Raises:
+            ValueError: If no names are supplied, a subtask has missing or
+                invalid JSON metadata, or a value is missing or unhashable.
+            TypeError: If a name is not a string or the decoded user metadata
+                is not a JSON object.
+        """
+        keys = (
+            (metadata_keys,) if isinstance(metadata_keys, str) else tuple(metadata_keys)
+        )
+        if not keys:
+            raise ValueError("groupby requires at least one metadata key.")
+        if not all(isinstance(key, str) for key in keys):
+            raise TypeError("Metadata keys must be strings.")
+
+        members: dict[Hashable, list[tuple[str, int]]] = {}
+        for subtask in self.full_subtasks():
+            values = _metadata_values(subtask, keys)
+            key = values[0] if len(values) == 1 else values
+            members.setdefault(key, []).append(
+                (subtask["task_id"], subtask["subtask_index"])
+            )
+
+        groups: dict[Hashable, Self] = {}
+        for key, pairs in members.items():
+            shot_filter = replace(
+                self.shot_filter,
+                task_ids=tuple(dict.fromkeys(task_id for task_id, _ in pairs)),
+                task_subtask_pairs=tuple(pairs),
+            )
+            groups[key] = replace(self, shot_filter=shot_filter)
+        return GroupedResult(groups)
+
     def group_shots_by_metadata(
         self,
         shots: Sequence[Sequence[ShotValue]],
@@ -295,41 +399,7 @@ class Result:
 
         metadata_keys_by_subtask_index: dict[int, tuple[Hashable, ...]] = {}
         for subtask in self.full_subtasks():
-            subtask_ref = f"{subtask['task_id']!r}/{subtask['subtask_index']}"
-            metadata = subtask["metadata"]
-            user_metadata_text = (
-                None if metadata is None else metadata.get("user_metadata")
-            )
-            if user_metadata_text is None:
-                raise ValueError(f"Subtask {subtask_ref} has no user metadata.")
-
-            try:
-                user_metadata = json.loads(user_metadata_text)
-            except (TypeError, json.JSONDecodeError) as exc:
-                raise ValueError(
-                    f"Subtask {subtask_ref} has invalid JSON user metadata."
-                ) from exc
-
-            if not isinstance(user_metadata, dict):
-                raise TypeError(
-                    f"Subtask {subtask_ref} user metadata must be a JSON object."
-                )
-
-            missing_keys = [key for key in metadata_keys if key not in user_metadata]
-            if missing_keys:
-                raise ValueError(
-                    f"Subtask {subtask_ref} is missing metadata keys: {missing_keys!r}."
-                )
-
-            key = tuple(user_metadata[name] for name in metadata_keys)
-            try:
-                hash(key)
-            except TypeError as exc:
-                raise ValueError(
-                    f"Subtask {subtask_ref} metadata values for {metadata_keys!r} "
-                    "must be hashable."
-                ) from exc
-
+            key = _metadata_values(subtask, metadata_keys)
             subtask_index = subtask["subtask_index"]
             existing_key = metadata_keys_by_subtask_index.setdefault(subtask_index, key)
             if existing_key != key:
