@@ -40,7 +40,8 @@ how you resume from a previous session.
 and a frame type. [`result.shot_results()`](reference/bloqade/core/device/result.md)
 returns one boolean `np.ndarray` per subtask. The `where_subtasks`,
 `where_arguments`, `where_metadata`, and `where_shots` methods narrow the
-view without copying data.
+view without copying data. Use [`groupby`](#grouping-results-by-metadata)
+to get one view per metadata value.
 
 ## The canonical `TaskBuilder` flow
 
@@ -233,6 +234,37 @@ def needs_recheck(metadata: dict | None) -> bool:
 narrowed = result.where_arguments(lam_is_zero).where_metadata(needs_recheck)
 print(narrowed.shot_results())
 ```
+
+### Grouping results by metadata
+
+Suppose a batch alternates between two circuits tagged with
+`metadata={"circuit": "pi", "cycle": 0}` and
+`metadata={"circuit": "2pi", "cycle": 0}`, then repeats with higher cycle
+numbers. Use [`groupby`](reference/bloqade/core/device/result.md#bloqade.core.device.result.Result.groupby)
+to select all runs of one circuit or a particular cycle.
+
+```python
+groups = result.groupby("circuit")
+pi = groups["pi"]  # Same result type as the original batch
+pi_shots = pi.shot_results()  # One array per selected subtask
+
+for circuit, view in groups.items():
+    print(circuit, sum(len(shots) for shots in view.shot_results()))
+
+by_cycle = result.groupby(["circuit", "cycle"])
+first_pi = by_cycle["pi", 0]
+```
+
+`GroupedResult` is a read-only mapping. Each view keeps the original filters
+and device-specific methods. Grouping reads the selected subtask metadata
+once, before merging across task IDs. A group can have zero matching shots.
+New shots for its subtasks appear if they match the filters. Call `groupby`
+again to include new subtasks.
+
+Each selected subtask must supply a hashable value for every requested key.
+Use `where_metadata` first to exclude untagged subtasks. If you already have
+per-subtask arrays and want a flat list of shots for each tuple of metadata
+values, use `result.group_shots_by_metadata(arrays, ["circuit"])`.
 
 ### Frame types
 

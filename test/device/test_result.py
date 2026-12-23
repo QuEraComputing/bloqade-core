@@ -1,9 +1,11 @@
 import json
+from collections.abc import Mapping
 
 import numpy as np
 import pytest
 from qlam_core.plugins.tasks.api.tasks_models import Subtask, TaskDefinition
 
+from bloqade.core.device import GroupedResult
 from bloqade.core.device.local_storage import (
     DictStorage,
     ShotFilter,
@@ -377,6 +379,117 @@ def test_result_full_views_and_task_ids_respect_filter_scope():
     ]
 
 
+def test_groupby_returns_live_result_views_without_reading_shots(storage, monkeypatch):
+    class DeviceResult(Result):
+        pass
+
+    add_task(
+        storage,
+        "task-1",
+        [
+            remote.make_subtask(
+                subtask_metadata=make_metadata({"circuit": name, "cycle": i // 2})
+            )
+            for i, name in enumerate(("pi", "2pi", "pi", "2pi"))
+        ],
+    )
+    result = DeviceResult(storage=storage)
+    with monkeypatch.context() as patch:
+        patch.setattr(storage, "get_shots", lambda **kw: pytest.fail("read shots"))
+        groups = result.groupby("circuit")
+        pi = groups["pi"]
+
+    assert isinstance(groups, GroupedResult)
+    assert isinstance(groups, Mapping)
+    assert set(groups) == {"pi", "2pi"}
+    assert len(groups) == 2
+    assert "2pi" in repr(groups)
+    with pytest.raises(KeyError):
+        groups["unknown"]
+    with pytest.raises(TypeError):
+        groups["pi"] = result  # type: ignore[index]
+    assert isinstance(pi, DeviceResult)
+    assert pi.storage is storage
+    assert [s["subtask_index"] for s in pi.full_subtasks()] == [0, 2]
+    assert result.groupby(["circuit"])["pi"].full_subtasks() == pi.full_subtasks()
+    by_cycle = result.groupby(["circuit", "cycle"])
+    assert by_cycle["pi", 1].full_subtasks() == [result.full_subtasks()[2]]
+    assert {name: view.raw_shot_results() for name, view in groups.items()} == {
+        "pi": [[], []],
+        "2pi": [[], []],
+    }
+
+    storage.add_shots([make_shot(shot_index=i, subtask_index=i) for i in range(4)])
+    rows = pi.raw_shot_results()
+    assert [[s.shot_index for s in subtask] for subtask in rows] == [[0], [2]]
+
+
+def test_groupby_preserves_exact_task_subtask_pairs_and_shot_filters(storage):
+    for task_id, labels in (("a", ["pi", "2pi"]), ("b", ["2pi", "pi"])):
+        add_task(
+            storage,
+            task_id,
+            [
+                remote.make_subtask(
+                    num_shots=2, subtask_metadata=make_metadata({"circuit": label})
+                )
+                for label in labels
+            ],
+        )
+        storage.add_shots(
+            make_shot(
+                task_id=task_id,
+                shot_index=i,
+                subtask_index=i // 2,
+                subtask_shot_index=i % 2,
+                frame_type=frame,
+            )
+            for i in range(4)
+            for frame in ("DETECTED", "SORTED")
+        )
+    add_task(storage, "excluded", [remote.make_subtask()])
+    scope = ShotFilter(
+        task_ids=("a", "b"),
+        task_subtask_pairs=(("a", 0), ("a", 1), ("b", 1)),
+        frame_type="SORTED",
+    )
+    result = Result(storage=storage, shot_filter=scope).where_shots(
+        lambda shot: shot.subtask_shot_index == 1
+    )
+    groups = result.groupby("circuit")
+
+    assert groups["2pi"].task_ids() == {"a"}
+    assert groups["pi"].task_ids() == {"a", "b"}
+    assert [
+        (s.task_id, s.subtask_index, s.shot_index, s.frame_type)
+        for rows in groups["pi"].raw_shot_results()
+        for s in rows
+    ] == [("a", 0, 1, "SORTED"), ("b", 1, 3, "SORTED")]
+    assert len(result.full_subtasks()) == 3
+
+
+def test_groupby_checks_merge_compatibility_within_each_group(storage):
+    for task_id, theta in (("a", 1.0), ("b", 2.0)):
+        subtask = remote.make_subtask(
+            arguments={"theta": theta},
+            subtask_metadata=make_metadata({"circuit": "pi", "theta": theta}),
+        )
+        add_task(storage, task_id, [subtask])
+    result = Result(storage=storage)
+    assert result.groupby("theta")[1.0].arguments() == [{"theta": 1.0}]
+    with pytest.raises(ValueError, match="arguments"):
+        result.groupby("circuit")["pi"].shot_results()
+
+
+def test_groupby_empty_selection_and_invalid_keys(storage):
+    result = Result(storage=storage)
+    assert not result.groupby("circuit")
+    with pytest.raises(ValueError, match="at least one"):
+        result.groupby([])
+    with pytest.raises(TypeError, match="strings"):
+        result.groupby(["circuit", 1])  # type: ignore[arg-type]
+
+
 def test_result_group_shots_by_metadata_aggregates_full_subtask_shots():
     storage = DictStorage()
     add_task(
@@ -465,7 +578,7 @@ def test_result_group_shots_by_metadata_requires_metadata_to_match_merged_tasks(
         (make_metadata({"basis": ["X"]}), ValueError, "must be hashable"),
     ],
 )
-def test_result_group_shots_by_metadata_rejects_invalid_metadata(
+def test_result_metadata_grouping_rejects_invalid_metadata(
     subtask_metadata,
     error_type,
     match,
@@ -480,6 +593,9 @@ def test_result_group_shots_by_metadata_rejects_invalid_metadata(
         storage=storage,
         shot_filter=ShotFilter(task_ids=("task-1",)),
     )
+
+    with pytest.raises(error_type, match=match):
+        result.groupby("basis")
 
     with pytest.raises(error_type, match=match):
         result.group_shots_by_metadata(
