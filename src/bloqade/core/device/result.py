@@ -483,10 +483,11 @@ class Result:
         where_filter = self.storage.filter_by_shots(
             predicate, shot_filter=predicate_filter
         )
-        shot_filter = replace(
-            self.shot_filter,
-            task_shot_pairs=where_filter.task_shot_pairs,
-        )
+        pairs = where_filter.task_shot_pairs
+        if self.shot_filter.task_shot_pairs is not None and pairs is not None:
+            allowed = set(self.shot_filter.task_shot_pairs)
+            pairs = tuple(pair for pair in pairs if pair in allowed)
+        shot_filter = replace(self.shot_filter, task_shot_pairs=pairs)
         return type(self)(
             storage=self.storage,
             shot_filter=shot_filter,

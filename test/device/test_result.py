@@ -531,3 +531,28 @@ def test_result_where_methods_return_narrowed_results():
     assert by_metadata.shot_filter.task_subtask_pairs == (("task-1", 1),)
     assert by_subtask.shot_filter.task_subtask_pairs == (("task-1", 1),)
     assert by_shot.shot_filter.task_shot_pairs == (("task-1", 0),)
+
+
+@pytest.mark.parametrize("selected, expected", [(("a", "b"), ["b"]), ((), [])])
+def test_where_shots_intersects_existing_selection_across_frames(
+    storage, selected, expected
+):
+    for task_id in ("a", "b", "c"):
+        add_task(storage, task_id, [remote.make_subtask()])
+        storage.add_shots(
+            [
+                make_shot(task_id=task_id, frame_type="DETECTED"),
+                make_shot(task_id=task_id, frame_type="SORTED"),
+            ]
+        )
+
+    result = Result(storage=storage).where_shots(lambda shot: shot.task_id in selected)
+    filtered = result.where_shots(
+        lambda shot: shot.frame_type == "SORTED" and shot.task_id in ("b", "c"),
+        predicate_filter=ShotFilter(frame_type="SORTED"),
+    )
+
+    (shots,) = filtered.raw_shot_results()
+    assert [shot.task_id for shot in shots] == expected
+    assert filtered.shot_filter.frame_type == "DETECTED"
+    assert all(shot.frame_type == "DETECTED" for shot in shots)
